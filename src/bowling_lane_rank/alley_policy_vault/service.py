@@ -76,6 +76,8 @@ def _validate_policy_dict(raw_policy: dict[str, Any]) -> dict[str, Any]:
             }
         )
 
+    guard = _validate_telemetry_guard(raw_policy)
+
     return {
         "temperature": temperature,
         "top_k": top_k,
@@ -83,6 +85,55 @@ def _validate_policy_dict(raw_policy: dict[str, Any]) -> dict[str, Any]:
         "variance_eps": variance_eps,
         "pattern_quotas": clean_quotas,
         "oiler_maintenance_windows": clean_windows,
+        **guard,
+    }
+
+
+def _validate_telemetry_guard(raw_policy: dict[str, Any]) -> dict[str, Any]:
+    """Validate robust spike-isolation and wear-screening policy knobs with safe defaults."""
+
+    def _finite(name: str, default: float, *, positive: bool = False) -> float:
+        raw = raw_policy.get(name, default)
+        val = float(raw)
+        if not math.isfinite(val):
+            raise PolicyValidationError("INVALID_TELEMETRY_GUARD", f"{name} must be finite, got {raw!r}")
+        if positive and val <= 0.0:
+            raise PolicyValidationError("INVALID_TELEMETRY_GUARD", f"{name} must be positive, got {val}")
+        return val
+
+    enabled = bool(raw_policy.get("telemetry_guard_enabled", True))
+    robust_z = _finite("robust_z_threshold", 3.5, positive=True)
+    spike_fraction = _finite("max_spike_fraction", 0.25)
+    if not 0.0 < spike_fraction <= 1.0:
+        raise PolicyValidationError(
+            "INVALID_TELEMETRY_GUARD",
+            f"max_spike_fraction must lie in (0, 1], got {spike_fraction}",
+        )
+    min_batch = int(raw_policy.get("min_spike_batch_size", 4))
+    if min_batch < 1:
+        raise PolicyValidationError("INVALID_TELEMETRY_GUARD", "min_spike_batch_size must be >= 1")
+    wear_min_points = int(raw_policy.get("wear_history_min_points", 5))
+    if wear_min_points < 2:
+        raise PolicyValidationError("INVALID_TELEMETRY_GUARD", "wear_history_min_points must be >= 2")
+    tau_threshold = _finite("wear_mk_tau_threshold", 0.6)
+    if not 0.0 < tau_threshold <= 1.0:
+        raise PolicyValidationError("INVALID_TELEMETRY_GUARD", "wear_mk_tau_threshold must lie in (0, 1]")
+    slope_min = _finite("wear_abs_slope_min", 1e-4, positive=True)
+    wear_penalty = _finite("wear_penalty_logit", 1.25, positive=True)
+    severe_penalty = _finite("severe_wear_penalty_logit", 2.5, positive=True)
+    severe_relative = _finite("severe_wear_relative_slope", 0.02, positive=True)
+
+    return {
+        "telemetry_guard_enabled": enabled,
+        "robust_z_threshold": robust_z,
+        "max_spike_fraction": spike_fraction,
+        "min_spike_batch_size": min_batch,
+        "wear_history_min_points": wear_min_points,
+        "wear_mk_tau_threshold": tau_threshold,
+        "wear_abs_slope_min": slope_min,
+        "wear_penalty_logit": wear_penalty,
+        "severe_wear_penalty_logit": severe_penalty,
+        "severe_wear_relative_slope": severe_relative,
     }
 
 
@@ -107,6 +158,16 @@ def _to_snapshot(record: PolicyRecord) -> AlleyPolicySnapshot:
         pattern_quotas={str(k): float(v) for k, v in p["pattern_quotas"].items()},
         maintenance_windows=windows,
         updated_at=record.updated_at,
+        telemetry_guard_enabled=bool(p.get("telemetry_guard_enabled", True)),
+        robust_z_threshold=float(p.get("robust_z_threshold", 3.5)),
+        max_spike_fraction=float(p.get("max_spike_fraction", 0.25)),
+        min_spike_batch_size=int(p.get("min_spike_batch_size", 4)),
+        wear_history_min_points=int(p.get("wear_history_min_points", 5)),
+        wear_mk_tau_threshold=float(p.get("wear_mk_tau_threshold", 0.6)),
+        wear_abs_slope_min=float(p.get("wear_abs_slope_min", 1e-4)),
+        wear_penalty_logit=float(p.get("wear_penalty_logit", 1.25)),
+        severe_wear_penalty_logit=float(p.get("severe_wear_penalty_logit", 2.5)),
+        severe_wear_relative_slope=float(p.get("severe_wear_relative_slope", 0.02)),
     )
 
 
@@ -159,7 +220,25 @@ class AlleyPolicyVaultService:
         current = self.store.get_active_policy()
         validated = _validate_policy_dict(target_policy)
         changed_fields: list[str] = []
-        for key in ("temperature", "top_k", "max_consecutive_pattern", "variance_eps", "pattern_quotas", "oiler_maintenance_windows"):
+        tracked_keys = (
+            "temperature",
+            "top_k",
+            "max_consecutive_pattern",
+            "variance_eps",
+            "pattern_quotas",
+            "oiler_maintenance_windows",
+            "telemetry_guard_enabled",
+            "robust_z_threshold",
+            "max_spike_fraction",
+            "min_spike_batch_size",
+            "wear_history_min_points",
+            "wear_mk_tau_threshold",
+            "wear_abs_slope_min",
+            "wear_penalty_logit",
+            "severe_wear_penalty_logit",
+            "severe_wear_relative_slope",
+        )
+        for key in tracked_keys:
             if current.policy.get(key) != validated.get(key):
                 changed_fields.append(key)
         return {

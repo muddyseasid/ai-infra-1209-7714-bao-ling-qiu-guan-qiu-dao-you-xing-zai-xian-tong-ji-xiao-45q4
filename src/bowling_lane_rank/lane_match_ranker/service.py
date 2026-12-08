@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import math
-from typing import Sequence
+from typing import Mapping, Sequence
 
 from bowling_lane_rank.alley_policy_vault.contracts import AlleyPolicySnapshot
 from bowling_lane_rank.alley_store import AlleyStore
 from bowling_lane_rank.bowler_ctx_prep.contracts import BowlerContext, CandidateLane
 from bowling_lane_rank.oilfilm_welford_norm.contracts import OilFeatureVector
+from bowling_lane_rank.probe_guard_telemetry.contracts import WearTrendVerdict
 
 from .contracts import LaneMatchScore, LaneRankingSlate, PaddedLaneRequest
 
@@ -63,20 +64,37 @@ def score_request_invariant(
     valid_mask: Sequence[bool] | None,
     policy: AlleyPolicySnapshot,
     cache_status: str = "COMPUTED_FRESH",
+    wear_penalties: Mapping[str, float] | None = None,
+    wear_verdicts: Mapping[str, WearTrendVerdict] | None = None,
 ) -> LaneRankingSlate:
-    """Rank valid candidates deterministically while ignoring padded/masked slots."""
+    """Rank valid candidates deterministically while ignoring padded/masked slots.
+
+    ``wear_penalties`` carries lane_id -> additive logit penalty derived from the
+    time-series wear screen. The unpenalized ``raw_logit`` is preserved for audit while
+    softmax calibration and ordering use the penalty-adjusted effective logit.
+    """
     if len(candidates) != len(vectors):
         raise ValueError("candidates and vectors length mismatch.")
     mask = list(valid_mask) if valid_mask is not None else [True] * len(candidates)
     if len(mask) != len(candidates):
         raise ValueError("valid_mask length mismatch.")
 
-    active_rows: list[tuple[CandidateLane, OilFeatureVector, float, float, float]] = []
+    penalty_map = dict(wear_penalties or {})
+    verdict_map = dict(wear_verdicts or {})
+
+    active_rows: list[tuple[CandidateLane, OilFeatureVector, float, float, float, float, str, str]] = []
     for lane, vec, is_valid in zip(candidates, vectors, mask):
         if not is_valid:
             continue
         raw_logit, pat_bonus, rev_fit = _score_single_candidate(context, lane, vec)
-        active_rows.append((lane, vec, raw_logit, pat_bonus, rev_fit))
+        penalty = float(penalty_map.get(lane.lane_id, 0.0))
+        verdict = verdict_map.get(lane.lane_id)
+        reason_code = verdict.reason_code if verdict is not None and penalty > 0.0 else ""
+        detail = verdict.detail if verdict is not None and penalty > 0.0 else ""
+        effective_logit = raw_logit - penalty
+        active_rows.append(
+            (lane, vec, raw_logit, pat_bonus, rev_fit, penalty, reason_code, detail, effective_logit)
+        )
 
     if not active_rows:
         return LaneRankingSlate(
@@ -89,11 +107,11 @@ def score_request_invariant(
             warnings=("NO_VALID_LANES",),
         )
 
-    logits = [row[2] for row in active_rows]
+    logits = [row[8] for row in active_rows]
     probs, lse = softmax_shifted(logits, temperature=policy.temperature)
 
     scored: list[LaneMatchScore] = []
-    for (lane, _vec, raw_logit, pat_bonus, rev_fit), prob in zip(active_rows, probs):
+    for (lane, _vec, raw_logit, pat_bonus, rev_fit, penalty, reason_code, detail, _eff_logit), prob in zip(active_rows, probs):
         scored.append(
             LaneMatchScore(
                 lane_id=lane.lane_id,
@@ -103,10 +121,13 @@ def score_request_invariant(
                 pattern_bonus=pat_bonus,
                 rev_friction_fit=rev_fit,
                 pinsetter_health=lane.pinsetter_health,
+                wear_penalty_logit=penalty,
+                wear_reason_code=reason_code,
+                wear_detail=detail,
             )
         )
 
-    scored.sort(key=lambda item: (-item.raw_logit, item.lane_id))
+    scored.sort(key=lambda item: (-item.effective_logit, item.lane_id))
     return LaneRankingSlate(
         request_id=context.request_id,
         policy_version=policy.policy_version,
@@ -120,8 +141,12 @@ def score_request_invariant(
 def rank_padded_batch(
     batch_requests: Sequence[PaddedLaneRequest],
     policy: AlleyPolicySnapshot,
+    wear_penalties_by_request: Mapping[str, Mapping[str, float]] | None = None,
+    wear_verdicts_by_request: Mapping[str, Mapping[str, WearTrendVerdict]] | None = None,
 ) -> list[LaneRankingSlate]:
     """Score a heterogeneous padded batch using strict per-request masks (batch=1 == batch=N)."""
+    penalty_sets = wear_penalties_by_request or {}
+    verdict_sets = wear_verdicts_by_request or {}
     return [
         score_request_invariant(
             context=item.context,
@@ -130,6 +155,8 @@ def rank_padded_batch(
             valid_mask=item.valid_mask,
             policy=policy,
             cache_status="BATCH_INVARIANT",
+            wear_penalties=penalty_sets.get(item.context.request_id),
+            wear_verdicts=verdict_sets.get(item.context.request_id),
         )
         for item in batch_requests
     ]
@@ -149,7 +176,11 @@ class LaneMatchRankerService:
         candidates: Sequence[CandidateLane],
         vectors: Sequence[OilFeatureVector],
         policy: AlleyPolicySnapshot,
+        wear_penalties: Mapping[str, float] | None = None,
+        wear_verdicts: Mapping[str, WearTrendVerdict] | None = None,
     ) -> LaneRankingSlate:
+        penalty_map = dict(wear_penalties or {})
+        verdict_map = dict(wear_verdicts or {})
         cache_status = "COMPUTED_NO_STORE"
         if self.store is not None:
             cached = self.store.get_stage_cache(self.STAGE_NAME)
@@ -159,6 +190,7 @@ class LaneMatchRankerService:
                 and cached["bound_config_hash"] == policy.config_hash
                 and cached["payload"].get("request_id") == context.request_id
                 and cached["payload"].get("lane_ids") == [c.lane_id for c in candidates]
+                and cached["payload"].get("wear_penalties") == penalty_map
             ):
                 cached_scores = tuple(LaneMatchScore(**row) for row in cached["payload"]["scores"])
                 return LaneRankingSlate(
@@ -178,6 +210,8 @@ class LaneMatchRankerService:
             valid_mask=None,
             policy=policy,
             cache_status=cache_status,
+            wear_penalties=penalty_map,
+            wear_verdicts=verdict_map,
         )
 
         if self.store is not None:
@@ -188,6 +222,7 @@ class LaneMatchRankerService:
                 payload={
                     "request_id": context.request_id,
                     "lane_ids": [c.lane_id for c in candidates],
+                    "wear_penalties": penalty_map,
                     "logsumexp_value": slate.logsumexp_value,
                     "scores": [
                         {
@@ -198,6 +233,9 @@ class LaneMatchRankerService:
                             "pattern_bonus": s.pattern_bonus,
                             "rev_friction_fit": s.rev_friction_fit,
                             "pinsetter_health": s.pinsetter_health,
+                            "wear_penalty_logit": s.wear_penalty_logit,
+                            "wear_reason_code": s.wear_reason_code,
+                            "wear_detail": s.wear_detail,
                         }
                         for s in slate.scores
                     ],

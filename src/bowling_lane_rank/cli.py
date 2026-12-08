@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import os
 import tempfile
+import time
+import tracemalloc
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -101,6 +104,94 @@ def run_degraded(policy_path: Path, seed_path: Path) -> dict[str, Any]:
         }
 
 
+def _percentile(values: list[float], pct: float) -> float:
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    if len(ordered) == 1:
+        return ordered[0]
+    rank = (pct / 100.0) * (len(ordered) - 1)
+    low = int(rank)
+    high = min(low + 1, len(ordered) - 1)
+    frac = rank - low
+    return ordered[low] * (1.0 - frac) + ordered[high] * frac
+
+
+def run_benchmark(policy_path: Path, seed_path: Path, batch_size: int = 64, warmup: int = 4) -> dict[str, Any]:
+    """Compare evening-league batch throughput against the pre-optimization persistence path.
+
+    Both arms execute the identical pipeline stages on identical envelopes and reuse one
+    pipeline across the batch; the only difference is ``pool_connections`` (fresh
+    connect/close per call = baseline, pooled WAL connection + read memos = optimized).
+    Steady-state memory is the allocation delta *during* the measured loop, so warmup
+    objects and one-time construction are excluded from both arms. Output equality is
+    asserted to prove the optimization changes latency, not ranking decisions.
+    """
+    root = _project_root()
+    sample = _load_json(root / "sample_data/friday_league_slate.json")
+    envelopes = []
+    for idx in range(batch_size):
+        request = dict(sample["request"])
+        request["request_id"] = f"req-bench-{idx:04d}"
+        envelopes.append({"request": request, "candidates": sample["candidates"]})
+
+    def _measure(pooled: bool, db_file: str) -> dict[str, Any]:
+        pipe = BowlingLanePipeline(
+            db_path=Path(tmpdir) / db_file,
+            policy_path=policy_path,
+            seed_path=seed_path,
+            pool_connections=pooled,
+        )
+        for idx in range(warmup):
+            pipe.rank_bowling_lanes(envelopes[idx % batch_size]["request"], envelopes[idx % batch_size]["candidates"])
+
+        latencies: list[float] = []
+        gc.collect()
+        tracemalloc.start()
+        wall_start = time.perf_counter()
+        result = pipe.rank_bowling_lanes_batch(envelopes, latency_sink=latencies)
+        wall = time.perf_counter() - wall_start
+        _, peak_delta = tracemalloc.get_traced_memory()
+        tracemalloc.stop()
+        orders = [[item["lane_id"] for item in entry["final_lanes"]] for entry in result["results"]]
+        return {
+            "wall_time_sec": round(wall, 6),
+            "throughput_req_per_sec": round(batch_size / wall, 3),
+            "p50_latency_sec": round(_percentile(latencies, 50.0), 6),
+            "p95_latency_sec": round(_percentile(latencies, 95.0), 6),
+            "p99_latency_sec": round(_percentile(latencies, 99.0), 6),
+            "peak_traced_memory_kib": round(peak_delta / 1024.0, 3),
+            "orders": orders,
+        }
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        baseline = _measure(pooled=False, db_file="baseline.sqlite")
+        optimized = _measure(pooled=True, db_file="optimized.sqlite")
+
+    outputs_identical = optimized["orders"] == baseline["orders"]
+    baseline_orders = baseline.pop("orders")
+    optimized.pop("orders")
+
+    report = {
+        "mode": "benchmark",
+        "batch_size": batch_size,
+        "outputs_identical_to_baseline": outputs_identical,
+        "baseline": baseline,
+        "optimized_batch": optimized,
+        "throughput_speedup_x": round(optimized["throughput_req_per_sec"] / baseline["throughput_req_per_sec"], 3),
+        "tail_latency_p95_ratio": round(optimized["p95_latency_sec"] / max(baseline["p95_latency_sec"], 1e-12), 6),
+        "peak_memory_ratio": round(
+            optimized["peak_traced_memory_kib"] / max(baseline["peak_traced_memory_kib"], 1e-9), 6
+        ),
+        "slo": {
+            "throughput_above_baseline": optimized["throughput_req_per_sec"] > baseline["throughput_req_per_sec"],
+            "p95_tail_not_grown": optimized["p95_latency_sec"] <= baseline["p95_latency_sec"],
+            "peak_memory_not_grown": optimized["peak_traced_memory_kib"] <= baseline["peak_traced_memory_kib"],
+        },
+    }
+    return report
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="bowling_lane_rank", description="Bowling lane ranking & maintenance reranking CLI")
     parser.add_argument("--db-path", type=Path, default=None, help="Path to SQLite WAL database")
@@ -109,6 +200,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("demo", help="Run standard ranking + policy rotation propagation demo")
     sub.add_parser("degraded", help="Run extreme logits, zero-variance oil, unwritable DB, and empty-rel eval demo")
+
+    bench_cmd = sub.add_parser("bench", help="Benchmark evening-league batch throughput, tail latency, and peak memory")
+    bench_cmd.add_argument("--batch-size", type=int, default=64)
+    bench_cmd.add_argument("--warmup", type=int, default=4)
 
     rank_cmd = sub.add_parser("rank", help="Rank a candidate slate JSON file")
     rank_cmd.add_argument("--input", type=Path, required=True, help="Input JSON file with request & candidates")
@@ -137,6 +232,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 output = run_demo(demo_db, policy_path, seed_path)
         elif args.command == "degraded":
             output = run_degraded(policy_path, seed_path)
+        elif args.command == "bench":
+            output = run_benchmark(policy_path, seed_path, batch_size=args.batch_size, warmup=args.warmup)
         elif args.command == "rank":
             payload = _load_json(args.input)
             pipe = BowlingLanePipeline(db_path=db_path, policy_path=policy_path, seed_path=seed_path)

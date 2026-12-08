@@ -170,6 +170,9 @@ class OilerMaintRerankService:
                             "pattern_bonus": s.pattern_bonus,
                             "rev_friction_fit": s.rev_friction_fit,
                             "pinsetter_health": s.pinsetter_health,
+                            "wear_penalty_logit": s.wear_penalty_logit,
+                            "wear_reason_code": s.wear_reason_code,
+                            "wear_detail": s.wear_detail,
                         }
                         for s in result.final_lanes
                     ],

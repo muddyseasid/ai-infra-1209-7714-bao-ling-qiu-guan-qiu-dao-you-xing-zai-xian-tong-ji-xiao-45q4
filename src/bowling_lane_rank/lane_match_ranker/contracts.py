@@ -19,6 +19,14 @@ class LaneMatchScore:
     pattern_bonus: float
     rev_friction_fit: float
     pinsetter_health: float
+    wear_penalty_logit: float = 0.0
+    wear_reason_code: str = ""
+    wear_detail: str = ""
+
+    @property
+    def effective_logit(self) -> float:
+        """Ranking logit after persistent mid-lane wear downgrade (raw score stays auditable)."""
+        return self.raw_logit - self.wear_penalty_logit
 
 
 @dataclass(frozen=True)

@@ -13,5 +13,15 @@
   "oiler_maintenance_windows": [
     {"lane_id": "L03", "start_min": 180, "end_min": 240, "reason": "kegel_flex_oiling"},
     {"lane_id": "L07", "start_min": 240, "end_min": 300, "reason": "pinsetter_sweep_check"}
-  ]
+  ],
+  "telemetry_guard_enabled": true,
+  "robust_z_threshold": 3.5,
+  "max_spike_fraction": 0.25,
+  "min_spike_batch_size": 4,
+  "wear_history_min_points": 5,
+  "wear_mk_tau_threshold": 0.6,
+  "wear_abs_slope_min": 0.0001,
+  "wear_penalty_logit": 1.25,
+  "severe_wear_penalty_logit": 2.5,
+  "severe_wear_relative_slope": 0.02
 }

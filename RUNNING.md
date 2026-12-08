@@ -15,3 +15,9 @@ PYTHONPATH=src python3 -m pytest -q
 ```
 
 请优先使用仓库自带的 CLI 子命令（如 `demo`/`run`、`bench`、`fuzz`/`fault-replay`）进行终端探测、压测与对抗验证；启动服务时直接沿用 README 里的本地命令，去掉 `docker compose exec -T app`。
+
+晚间联赛批量评分的吞吐 / 尾时延 / 峰值内存 SLO 可直接用以下命令自测（同构双臂，仅切换连接池开关，输出逐球道一致才算通过）：
+
+```sh
+PYTHONPATH=src python3 -m bowling_lane_rank.cli bench --batch-size 64
+```

@@ -1,0 +1,83 @@
+{
+  "request": {
+    "request_id": "req-league-spike-wear-03",
+    "bowler_id": "bw-211",
+    "bowler_style": "stroker",
+    "rev_rate_rpm": 280.0,
+    "ball_speed_mph": 15.5,
+    "preferred_pattern": "house_shot",
+    "session_start_min": 420,
+    "session_end_min": 480,
+    "top_k": 6
+  },
+  "candidates": [
+    {
+      "lane_id": "N01",
+      "oil_pattern": "house_shot",
+      "head_units": 42.0,
+      "midlane_ratio": 3.2,
+      "backend_friction": 0.62,
+      "topography_tilt": 0.12,
+      "base_prior_logit": 1.8,
+      "pinsetter_health": 0.97
+    },
+    {
+      "lane_id": "N02",
+      "oil_pattern": "house_shot",
+      "head_units": 42.0,
+      "midlane_ratio": 3.2,
+      "backend_friction": 0.62,
+      "topography_tilt": 0.12,
+      "base_prior_logit": 1.8,
+      "pinsetter_health": 0.97
+    },
+    {
+      "lane_id": "N03",
+      "oil_pattern": "house_shot",
+      "head_units": 42.0,
+      "midlane_ratio": 3.2,
+      "backend_friction": 0.62,
+      "topography_tilt": 0.12,
+      "base_prior_logit": 1.8,
+      "pinsetter_health": 0.97
+    },
+    {
+      "lane_id": "N04",
+      "oil_pattern": "house_shot",
+      "head_units": 873.5,
+      "midlane_ratio": 3.2,
+      "backend_friction": 0.62,
+      "topography_tilt": 0.12,
+      "base_prior_logit": 1.8,
+      "pinsetter_health": 0.97
+    },
+    {
+      "lane_id": "N05",
+      "oil_pattern": "sport_flat",
+      "head_units": 42.0,
+      "midlane_ratio": 3.2,
+      "backend_friction": 0.62,
+      "topography_tilt": 0.12,
+      "base_prior_logit": 1.6,
+      "pinsetter_health": 0.96
+    },
+    {
+      "lane_id": "N06",
+      "oil_pattern": "sport_flat",
+      "head_units": 42.0,
+      "midlane_ratio": 3.2,
+      "backend_friction": 0.62,
+      "topography_tilt": 0.12,
+      "base_prior_logit": 1.6,
+      "pinsetter_health": 0.96
+    }
+  ],
+  "telemetry_history": {
+    "N01": [3.2, 3.21, 3.19, 3.2, 3.2],
+    "N02": [3.4, 3.3, 3.18, 3.05, 2.9],
+    "N03": [3.2, 3.2, 2.05, 3.2, 3.2],
+    "N04": [3.2, 3.2, 3.2, 3.2, 3.2],
+    "N05": [3.2, 3.2, 3.2, 3.2, 3.2],
+    "N06": [3.2, 3.2, 3.2, 3.2, 3.2]
+  }
+}

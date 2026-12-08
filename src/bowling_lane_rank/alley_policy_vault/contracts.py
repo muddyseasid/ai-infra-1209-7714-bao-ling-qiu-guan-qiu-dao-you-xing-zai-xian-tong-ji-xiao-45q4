@@ -28,6 +28,16 @@ class AlleyPolicySnapshot:
     pattern_quotas: dict[str, float]
     maintenance_windows: tuple[MaintenanceWindow, ...]
     updated_at: str
+    telemetry_guard_enabled: bool = True
+    robust_z_threshold: float = 3.5
+    max_spike_fraction: float = 0.25
+    min_spike_batch_size: int = 4
+    wear_history_min_points: int = 5
+    wear_mk_tau_threshold: float = 0.6
+    wear_abs_slope_min: float = 1e-4
+    wear_penalty_logit: float = 1.25
+    severe_wear_penalty_logit: float = 2.5
+    severe_wear_relative_slope: float = 0.02
 
 
 @dataclass(frozen=True)

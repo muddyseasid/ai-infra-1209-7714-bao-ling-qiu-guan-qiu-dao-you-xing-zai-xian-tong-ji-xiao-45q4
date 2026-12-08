@@ -83,6 +83,41 @@ class TestAlleyPolicyVault(unittest.TestCase):
             snap = vault.get_active_snapshot()
             self.assertEqual(snap.policy_version, 1)
 
+    def test_telemetry_guard_defaults_present_on_snapshot(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            store = AlleyStore(Path(tmpdir) / "vault.sqlite")
+            vault = AlleyPolicyVaultService(store)
+            snap = vault.get_active_snapshot()
+            self.assertTrue(snap.telemetry_guard_enabled)
+            self.assertGreater(snap.robust_z_threshold, 0.0)
+            self.assertGreater(snap.wear_penalty_logit, 0.0)
+            self.assertGreaterEqual(snap.min_spike_batch_size, 1)
+
+    def test_guard_threshold_rotation_persists_and_invalidates(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            store = AlleyStore(Path(tmpdir) / "vault.sqlite")
+            vault = AlleyPolicyVaultService(store)
+            rot = vault.rotate_policy(
+                {"robust_z_threshold": 5.0, "wear_penalty_logit": 2.0},
+                expected_version=1,
+            )
+            snap = rot.snapshot
+            self.assertEqual(snap.robust_z_threshold, 5.0)
+            self.assertEqual(snap.wear_penalty_logit, 2.0)
+            # Re-reading through a fresh record still carries the rotated knobs.
+            self.assertEqual(vault.get_active_snapshot().robust_z_threshold, 5.0)
+
+    def test_invalid_guard_threshold_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            store = AlleyStore(Path(tmpdir) / "vault.sqlite")
+            vault = AlleyPolicyVaultService(store)
+            with self.assertRaises(PolicyValidationError) as ctx:
+                vault.rotate_policy({"robust_z_threshold": -1.0}, expected_version=1)
+            self.assertEqual(ctx.exception.reason_code, "INVALID_TELEMETRY_GUARD")
+            with self.assertRaises(PolicyValidationError) as ctx2:
+                vault.rotate_policy({"max_spike_fraction": 1.5}, expected_version=1)
+            self.assertEqual(ctx2.exception.reason_code, "INVALID_TELEMETRY_GUARD")
+
 
 if __name__ == "__main__":
     unittest.main()

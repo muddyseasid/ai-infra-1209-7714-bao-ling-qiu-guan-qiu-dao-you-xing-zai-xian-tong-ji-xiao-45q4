@@ -96,7 +96,7 @@ def diversify_lanes(
 ) -> DiversifiedLaneSlate:
     """Diversify ranked lanes using Largest Remainder pattern quotas and sliding-window dispersion."""
     target_k = top_k_override if top_k_override is not None else policy.top_k
-    ordered = sorted(ranked_scores, key=lambda s: (-s.raw_logit, s.lane_id))
+    ordered = sorted(ranked_scores, key=lambda s: (-s.effective_logit, s.lane_id))
     effective_k = min(max(0, target_k), len(ordered))
 
     quotas = allocate_largest_remainder_quotas(effective_k, policy.pattern_quotas)

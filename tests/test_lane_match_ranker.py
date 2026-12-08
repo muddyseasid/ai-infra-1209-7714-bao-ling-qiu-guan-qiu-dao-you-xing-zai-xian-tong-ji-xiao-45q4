@@ -151,6 +151,49 @@ class TestLaneMatchRanker(unittest.TestCase):
         with self.assertRaises(ValueError):
             softmax_shifted([1.0, 2.0], temperature=0.0)
 
+    def test_wear_penalty_lowers_probability_but_keeps_raw_logit_auditable(self) -> None:
+        from bowling_lane_rank.probe_guard_telemetry.contracts import WearTrendVerdict
+
+        policy = self._policy()
+        cands = (self._lane("L01", "house_shot", 2.0), self._lane("L02", "house_shot", 2.0))
+        vecs = normalize_oil_profiles(cands).vectors
+        ctx = self._context("req-wear")
+
+        baseline = score_request_invariant(ctx, cands, vecs, None, policy)
+        verdict = WearTrendVerdict(
+            lane_id="L02",
+            point_count=5,
+            mann_kendall_s=-10,
+            kendall_tau=-1.0,
+            theil_sen_slope=-0.125,
+            relative_slope=0.04,
+            is_wearing=True,
+            severity="SEVERE",
+            downgrade_penalty_logit=1.25,
+            reason_code="MIDLANE_WEAR_DOWNGRADE",
+            detail="evidence",
+        )
+        penalized = score_request_invariant(
+            ctx, cands, vecs, None, policy,
+            wear_penalties={"L02": 1.25},
+            wear_verdicts={"L02": verdict},
+        )
+        base_probs = {s.lane_id: s.calibrated_prob for s in baseline.scores}
+        pen_probs = {s.lane_id: s.calibrated_prob for s in penalized.scores}
+        self.assertLess(pen_probs["L02"], base_probs["L02"])
+        self.assertGreater(pen_probs["L01"], base_probs["L01"])
+        self.assertAlmostEqual(sum(pen_probs.values()), 1.0, places=12)
+
+        # Raw logits are unchanged and still auditable; only effective logit moves.
+        raw_by_lane = {s.lane_id: s.raw_logit for s in penalized.scores}
+        base_raw = {s.lane_id: s.raw_logit for s in baseline.scores}
+        self.assertEqual(raw_by_lane, base_raw)
+        l02 = next(s for s in penalized.scores if s.lane_id == "L02")
+        self.assertEqual(l02.effective_logit, l02.raw_logit - 1.25)
+        self.assertEqual(l02.wear_reason_code, "MIDLANE_WEAR_DOWNGRADE")
+        # The healthy lane now outranks the penalized identical-prior lane.
+        self.assertEqual(penalized.scores[0].lane_id, "L01")
+
 
 if __name__ == "__main__":
     unittest.main()

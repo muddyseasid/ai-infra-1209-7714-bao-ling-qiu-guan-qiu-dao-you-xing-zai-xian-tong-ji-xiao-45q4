@@ -22,6 +22,7 @@ ROUTE_CATALOG = (
     {"method": "GET", "path": "/healthz", "description": "Service liveness and policy fingerprint check"},
     {"method": "GET", "path": "/routes", "description": "List available HTTP endpoints"},
     {"method": "POST", "path": "/api/lanes/rank", "description": "Rank, diversify, and maintenance-filter lanes"},
+    {"method": "POST", "path": "/api/lanes/rank-batch", "description": "Evening-league batch ranking with shared policy snapshot and flat memory"},
     {"method": "POST", "path": "/api/policy/publish", "description": "Rotate alley policy with optimistic version lock"},
     {"method": "GET", "path": "/api/receipts", "description": "Inspect persisted ranking receipts and stage cache states"},
     {"method": "POST", "path": "/api/eval/ndcg", "description": "Run offline NDCG/MRR/entropy/ECE evaluation"},
@@ -78,8 +79,30 @@ def dispatch(
                 }
             pipe = BowlingLanePipeline(resolved_db, resolved_policy, resolved_seed)
             use_ref = bool(body.get("use_locked_reference", True))
-            res = pipe.rank_bowling_lanes(body["request"], body["candidates"], use_locked_reference=use_ref)
+            res = pipe.rank_bowling_lanes(
+                body["request"],
+                body["candidates"],
+                use_locked_reference=use_ref,
+                telemetry_history=body.get("telemetry_history"),
+            )
             return HTTPStatus.OK, res
+
+        if verb == "POST" and clean_path == "/api/lanes/rank-batch":
+            envelopes = body.get("requests")
+            if not isinstance(envelopes, list) or not envelopes:
+                return HTTPStatus.BAD_REQUEST, {
+                    "error_code": "MISSING_BATCH_FIELDS",
+                    "message": "JSON body must contain a non-empty 'requests' list of {request, candidates} envelopes.",
+                }
+            for idx, envelope in enumerate(envelopes):
+                if not isinstance(envelope, dict) or "request" not in envelope or "candidates" not in envelope:
+                    return HTTPStatus.BAD_REQUEST, {
+                        "error_code": "INVALID_BATCH_ENVELOPE",
+                        "message": f"requests[{idx}] must contain 'request' and 'candidates'.",
+                    }
+            pipe = BowlingLanePipeline(resolved_db, resolved_policy, resolved_seed)
+            use_ref = bool(body.get("use_locked_reference", True))
+            return HTTPStatus.OK, pipe.rank_bowling_lanes_batch(envelopes, use_locked_reference=use_ref)
 
         if verb == "POST" and clean_path == "/api/policy/publish":
             if "expected_version" not in body or "updates" not in body:
