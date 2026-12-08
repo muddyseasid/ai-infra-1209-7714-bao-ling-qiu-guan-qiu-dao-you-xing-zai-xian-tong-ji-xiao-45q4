@@ -1,0 +1,65 @@
+{
+  "request": {
+    "request_id": "req-degraded-extreme-02",
+    "bowler_id": "bw-902",
+    "bowler_style": "cranker",
+    "rev_rate_rpm": 495.0,
+    "ball_speed_mph": 19.2,
+    "preferred_pattern": "sport_flat",
+    "session_start_min": 210,
+    "session_end_min": 240,
+    "top_k": 4
+  },
+  "candidates": [
+    {
+      "lane_id": "L03",
+      "oil_pattern": "sport_flat",
+      "head_units": 100000.001,
+      "midlane_ratio": 100000.001,
+      "backend_friction": 100000.001,
+      "topography_tilt": 100000.001,
+      "base_prior_logit": 480.0,
+      "pinsetter_health": 0.98
+    },
+    {
+      "lane_id": "L09",
+      "oil_pattern": "sport_flat",
+      "head_units": 100000.002,
+      "midlane_ratio": 100000.002,
+      "backend_friction": 100000.002,
+      "topography_tilt": 100000.002,
+      "base_prior_logit": -460.0,
+      "pinsetter_health": 0.91
+    },
+    {
+      "lane_id": "L10",
+      "oil_pattern": "house_shot",
+      "head_units": 100000.003,
+      "midlane_ratio": 100000.003,
+      "backend_friction": 100000.003,
+      "topography_tilt": 100000.003,
+      "base_prior_logit": 475.0,
+      "pinsetter_health": 0.96
+    },
+    {
+      "lane_id": "L11",
+      "oil_pattern": "long_45ft",
+      "head_units": 100000.001,
+      "midlane_ratio": 100000.001,
+      "backend_friction": 100000.001,
+      "topography_tilt": 100000.001,
+      "base_prior_logit": 120.0,
+      "pinsetter_health": 0.94
+    },
+    {
+      "lane_id": "L12",
+      "oil_pattern": "short_35ft",
+      "head_units": 100000.004,
+      "midlane_ratio": 100000.004,
+      "backend_friction": 100000.004,
+      "topography_tilt": 100000.004,
+      "base_prior_logit": -490.0,
+      "pinsetter_health": 0.89
+    }
+  ]
+}

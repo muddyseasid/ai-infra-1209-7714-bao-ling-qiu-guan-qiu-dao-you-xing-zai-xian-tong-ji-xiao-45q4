@@ -1,0 +1,17 @@
+{
+  "policy_version": 1,
+  "temperature": 1.25,
+  "top_k": 6,
+  "max_consecutive_pattern": 2,
+  "variance_eps": 1e-08,
+  "pattern_quotas": {
+    "house_shot": 0.4,
+    "sport_flat": 0.25,
+    "short_35ft": 0.2,
+    "long_45ft": 0.15
+  },
+  "oiler_maintenance_windows": [
+    {"lane_id": "L03", "start_min": 180, "end_min": 240, "reason": "kegel_flex_oiling"},
+    {"lane_id": "L07", "start_min": 240, "end_min": 300, "reason": "pinsetter_sweep_check"}
+  ]
+}

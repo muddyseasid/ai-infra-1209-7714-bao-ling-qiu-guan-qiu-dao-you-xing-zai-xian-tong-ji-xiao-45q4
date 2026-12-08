@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bowling-lane-rank"
+version = "0.1.0"
+description = "Bowling alley lane ranking, oil-pattern diversification, and oiler maintenance window reranking engine"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]

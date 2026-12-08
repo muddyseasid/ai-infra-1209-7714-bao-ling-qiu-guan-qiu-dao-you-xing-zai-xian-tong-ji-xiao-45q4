@@ -1,0 +1,95 @@
+{
+  "request": {
+    "request_id": "req-league-friday-01",
+    "bowler_id": "bw-108",
+    "bowler_style": "tweener",
+    "rev_rate_rpm": 340.0,
+    "ball_speed_mph": 16.5,
+    "preferred_pattern": "house_shot",
+    "session_start_min": 240,
+    "session_end_min": 310,
+    "top_k": 5
+  },
+  "candidates": [
+    {
+      "lane_id": "L01",
+      "oil_pattern": "house_shot",
+      "head_units": 43.5,
+      "midlane_ratio": 3.4,
+      "backend_friction": 0.64,
+      "topography_tilt": 0.12,
+      "base_prior_logit": 2.4,
+      "pinsetter_health": 0.98
+    },
+    {
+      "lane_id": "L02",
+      "oil_pattern": "house_shot",
+      "head_units": 41.2,
+      "midlane_ratio": 3.1,
+      "backend_friction": 0.60,
+      "topography_tilt": 0.14,
+      "base_prior_logit": 2.1,
+      "pinsetter_health": 0.95
+    },
+    {
+      "lane_id": "L03",
+      "oil_pattern": "sport_flat",
+      "head_units": 39.8,
+      "midlane_ratio": 2.2,
+      "backend_friction": 0.72,
+      "topography_tilt": 0.08,
+      "base_prior_logit": 1.9,
+      "pinsetter_health": 0.99
+    },
+    {
+      "lane_id": "L04",
+      "oil_pattern": "short_35ft",
+      "head_units": 36.0,
+      "midlane_ratio": 2.8,
+      "backend_friction": 0.78,
+      "topography_tilt": 0.16,
+      "base_prior_logit": 1.6,
+      "pinsetter_health": 0.94
+    },
+    {
+      "lane_id": "L05",
+      "oil_pattern": "long_45ft",
+      "head_units": 47.0,
+      "midlane_ratio": 3.9,
+      "backend_friction": 0.49,
+      "topography_tilt": 0.10,
+      "base_prior_logit": 1.7,
+      "pinsetter_health": 0.97
+    },
+    {
+      "lane_id": "L06",
+      "oil_pattern": "sport_flat",
+      "head_units": 40.5,
+      "midlane_ratio": 2.4,
+      "backend_friction": 0.69,
+      "topography_tilt": 0.11,
+      "base_prior_logit": 1.5,
+      "pinsetter_health": 0.96
+    },
+    {
+      "lane_id": "L07",
+      "oil_pattern": "house_shot",
+      "head_units": 42.0,
+      "midlane_ratio": 3.3,
+      "backend_friction": 0.62,
+      "topography_tilt": 0.13,
+      "base_prior_logit": 2.5,
+      "pinsetter_health": 0.99
+    },
+    {
+      "lane_id": "L08",
+      "oil_pattern": "short_35ft",
+      "head_units": 37.5,
+      "midlane_ratio": 2.7,
+      "backend_friction": 0.75,
+      "topography_tilt": 0.18,
+      "base_prior_logit": 1.4,
+      "pinsetter_health": 0.92
+    }
+  ]
+}

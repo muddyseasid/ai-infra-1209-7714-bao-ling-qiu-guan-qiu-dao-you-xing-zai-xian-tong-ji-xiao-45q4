@@ -1,0 +1,15 @@
+services:
+  bowling-lane-rank:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "20214:8000"
+    environment:
+      BOWLING_DB_PATH: /tmp/bowling_lane_rank.sqlite
+      BOWLING_CONFIG_PATH: configs/alley_policy.json
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3

@@ -1,0 +1,27 @@
+{
+  "evaluation_queries": [
+    {
+      "query_id": "q-evening-01",
+      "ranked_lanes": [
+        {"lane_id": "L01", "oil_pattern": "house_shot", "predicted_prob": 0.52},
+        {"lane_id": "L05", "oil_pattern": "long_45ft", "predicted_prob": 0.24},
+        {"lane_id": "L04", "oil_pattern": "short_35ft", "predicted_prob": 0.14},
+        {"lane_id": "L06", "oil_pattern": "sport_flat", "predicted_prob": 0.10}
+      ],
+      "relevance_grades": {
+        "L01": 3.0,
+        "L05": 2.0,
+        "L04": 1.0,
+        "L06": 0.0
+      }
+    },
+    {
+      "query_id": "q-empty-relevant-02",
+      "ranked_lanes": [
+        {"lane_id": "L02", "oil_pattern": "house_shot", "predicted_prob": 0.65},
+        {"lane_id": "L08", "oil_pattern": "short_35ft", "predicted_prob": 0.35}
+      ],
+      "relevance_grades": {}
+    }
+  ]
+}

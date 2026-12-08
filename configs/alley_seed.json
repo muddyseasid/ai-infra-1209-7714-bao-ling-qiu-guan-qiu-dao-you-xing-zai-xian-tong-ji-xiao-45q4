@@ -1,0 +1,15 @@
+{
+  "alley_name": "Harborview 16-Lane Center",
+  "default_session_start_min": 195,
+  "default_session_end_min": 255,
+  "baseline_oil_stats": {
+    "head_units_mean": 42.0,
+    "head_units_std": 5.5,
+    "midlane_ratio_mean": 3.2,
+    "midlane_ratio_std": 0.8,
+    "backend_friction_mean": 0.62,
+    "backend_friction_std": 0.11,
+    "topography_tilt_mean": 0.15,
+    "topography_tilt_std": 0.05
+  }
+}
